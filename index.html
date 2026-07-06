@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redis Social Network</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f8f9fa;
+            padding: 20px;
+        }
+        .container-fluid {
+            max-width: 1400px;
+        }
+        #network {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+        }
+        .card {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border: none;
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+        }
+        .btn-primary {
+            background: #667eea;
+            border: none;
+        }
+        .btn-primary:hover {
+            background: #764ba2;
+        }
+        .recommendations-box {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        .node-type {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-right: 8px;
+        }
+        .type-name { background: #dbeafe; color: #1e40af; }
+        .type-title { background: #dcfce7; color: #166534; }
+        .type-price { background: #fef3c7; color: #92400e; }
+        .loading { text-align: center; padding: 20px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <h1 class="mb-2">Redis Social Network 📚</h1>
+                <p class="text-muted">Learn from this social network of books!</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Graph Visualization -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">Network Graph</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="network"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar Controls -->
+            <div class="col-lg-4">
+                <!-- Search Section -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">Search Person</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <input type="text" id="searchInput" class="form-control" placeholder="Enter person name...">
+                            <button class="btn btn-primary w-100 mt-2" onclick="searchPerson()">Search</button>
+                        </div>
+                        <div id="searchResults"></div>
+                    </div>
+                </div>
+
+                <!-- Add Node Section -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Add Node</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <input type="text" id="nodeName" class="form-control" placeholder="Name">
+                        </div>
+                        <div class="mb-2">
+                            <select id="nodeType" class="form-control">
+                                <option value="">Select Type</option>
+                                <option value="name">Person</option>
+                                <option value="title">Book</option>
+                                <option value="price">Price</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-success w-100" onclick="addNode()">Add Node</button>
+                    </div>
+                </div>
+
+                <!-- Add Edge Section -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Add Relationship</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <input type="text" id="edgeName1" class="form-control" placeholder="From (name)">
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" id="edgeName2" class="form-control" placeholder="To (name)">
+                        </div>
+                        <div class="mb-2">
+                            <select id="edgeType" class="form-control">
+                                <option value="">Select Relationship</option>
+                                <option value="bought">Bought</option>
+                                <option value="knows">Knows</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-success w-100" onclick="addEdge()">Add Edge</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let network;
+        let allNodes = [];
+        let allEdges = [];
+
+        // Initialize network visualization
+        function initNetwork() {
+            fetch('/api/graph')
+                .then(response => response.json())
+                .then(data => {
+                    const nodes = new vis.DataSet(data.nodes.map(n => ({
+                        id: n.label,
+                        label: n.label,
+                        title: `${n.label} (${n.type})`,
+                        shape: n.type === 'name' ? 'box' : n.type === 'title' ? 'diamond' : 'ellipse',
+                        color: n.type === 'name' ? '#667eea' : n.type === 'title' ? '#10b981' : '#f59e0b',
+                        font: { color: 'white', bold: { color: 'white' } }
+                    })));
+
+                    const edges = new vis.DataSet(data.edges.map(e => ({
+                        from: e.from,
+                        to: e.to,
+                        label: e.label,
+                        arrows: 'to',
+                        smooth: { type: 'continuous' }
+                    })));
+
+                    allNodes = nodes;
+                    allEdges = edges;
+
+                    const container = document.getElementById('network');
+                    const options = {
+                        physics: {
+                            enabled: true,
+                            stabilization: { iterations: 200 }
+                        },
+                        interaction: { navigationButtons: true, keyboard: true }
+                    };
+
+                    network = new vis.Network(container, { nodes, edges }, options);
+                });
+        }
+
+        function searchPerson() {
+            const name = document.getElementById('searchInput').value.trim();
+            if (!name) return;
+
+            fetch(`/api/recommendations/${name}`)
+                .then(response => response.json())
+                .then(data => {
+                    let html = `<div class="recommendations-box">
+                        <strong>${data.person}</strong>'s Recommendations:`;
+                    if (data.recommendations.length > 0) {
+                        html += '<ul class="mt-2 mb-0">';
+                        data.recommendations.forEach(book => {
+                            html += `<li>${book}</li>`;
+                        });
+                        html += '</ul>';
+                    } else {
+                        html += '<p class="mt-2 mb-0 text-muted">No recommendations found</p>';
+                    }
+                    html += '</div>';
+                    document.getElementById('searchResults').innerHTML = html;
+                })
+                .catch(err => {
+                    document.getElementById('searchResults').innerHTML = `<div class="alert alert-warning">Person not found</div>`;
+                });
+        }
+
+        function addNode() {
+            const name = document.getElementById('nodeName').value.trim();
+            const type = document.getElementById('nodeType').value;
+
+            if (!name || !type) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            fetch('/api/add-node', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, type })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message || 'Node added!');
+                document.getElementById('nodeName').value = '';
+                document.getElementById('nodeType').value = '';
+                initNetwork();
+            })
+            .catch(err => alert('Error adding node'));
+        }
+
+        function addEdge() {
+            const name1 = document.getElementById('edgeName1').value.trim();
+            const name2 = document.getElementById('edgeName2').value.trim();
+            const type = document.getElementById('edgeType').value;
+
+            if (!name1 || !name2 || !type) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            fetch('/api/add-edge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name1, name2, type })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message || 'Edge added!');
+                document.getElementById('edgeName1').value = '';
+                document.getElementById('edgeName2').value = '';
+                document.getElementById('edgeType').value = '';
+                initNetwork();
+            })
+            .catch(err => alert('Error adding edge'));
+        }
+
+        // Load graph on page load
+        window.onload = initNetwork;
+    </script>
+</body>
+</html>
