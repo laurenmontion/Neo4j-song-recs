@@ -1,8 +1,9 @@
 # Redis-social-network
-For Large-Scale Data Storage/Retrieval (DS4300), created a Redis database to model a social network of people, books, and relationships. This allowed me to answer questions about relationships using SQL queries later on.
+For Large-Scale Data Storage/Retrieval (DS4300), I designed and built a full-stack Redis social network application featuring real-time graph visualization and personalized book recommendations.
 
-This project consisted of multiple components. First, I built a graph database API in Python using Redis to model a social network of people, books, and relationships, implementing node/edge storage with hash sets, adjacency lists, and typed relationship queries.
+I architected a graph database API in Python using Redis to model a social network of people, books, and relationships. It implements efficient data structures including hash sets for node storage, adjacency lists for relationship traversal, and typed edges for relational queries.
 
-Next, I designed and queried a relational graph schema in SQL, writing multi-join queries to traverse social connections, aggregate pricing data, and generate book recommendations based on network relationships
+I then built an interactive Flask web application with a Vis.js graph visualization that renders network nodes and relationships in real-time. Further, I engineered RESTful API endpoints for searching the network, retrieving personalized book recommendations, and dynamically adding nodes and edges through the UI.
 
-Lastly, I engineered a book recommendation engine by traversing friend connections in Redis to surface titles purchased by a user's network, excluding already-owned books.
+Implemented a traversal algorithm that analyzes a user's social connections to generate personalized book recommendations, filtering recommendations to exclude already-owned titles and leveraging network relationships for intelligent suggestion ranking.
+
